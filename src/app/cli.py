@@ -84,7 +84,9 @@ class CLIApp:
             config = AppConfig.load(args.config)
             self._printer = CLIPrinter(config.cli)
             self._app = App.from_config(config)
-            self._reporter = HTMLReporter(self._app.get_report_data)
+            self._reporter = HTMLReporter(
+                self._app.get_report_data, allowed_labels=config.jira.allowed_labels
+            )
         except Exception as e:
             print(f"[red]Failed to init app:\n{e!r}[/]")
             traceback.print_exception(e)

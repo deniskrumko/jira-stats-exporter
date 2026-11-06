@@ -9,7 +9,7 @@
     <span class="status">{{ issue.status or "—" }}</span>
 {% if issue.labels %}
 {% for label in issue.labels %}
-    <span class="label">{{ label }}</span>
+    <span class="label{% if not is_label_allowed(label) %} invalid-label{% endif %}">{{ label }}</span>
 {% endfor %}
 {% else %}
     <span class="no-labels">No labels</span>

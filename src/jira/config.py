@@ -4,6 +4,12 @@ from functools import partial
 from pydantic import BaseModel, Field
 
 
+class JiraConfig(BaseModel):
+    """Configure Jira report settings."""
+
+    allowed_labels: list[str] | None = None
+
+
 class JiraAPIConfig(BaseModel):
     """Configuration required to connect to Jira."""
 

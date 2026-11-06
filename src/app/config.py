@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, model_validator
 
-from jira.config import JiraAPIConfig
+from jira.config import JiraAPIConfig, JiraConfig
 from teams import Team
 from users import UsersConfig
 
@@ -22,6 +22,7 @@ class AppConfig(BaseModel):
     """Configure the Jira stats exporter."""
 
     api: JiraAPIConfig = Field(default_factory=JiraAPIConfig)
+    jira: JiraConfig = Field(default_factory=JiraConfig)
     cli: CLIConfig = Field(default_factory=CLIConfig)
     users: UsersConfig = Field(default_factory=UsersConfig)
     teams: dict[str, Team] = Field(default_factory=dict)

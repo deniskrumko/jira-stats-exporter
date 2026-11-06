@@ -4,6 +4,8 @@
 {% else %}
   <div class="epic">Parent task: {{ issue.parent_name or issue.parent_link }}</div>
 {% endif %}
+{% elif issue.is_epic %}
+  <div class="epic">Epic</div>
 {% elif issue.epic_name %}
 {% if issue.epic_url %}
   <div class="epic">Epic: <a href="{{ issue.epic_url }}" target="_blank" rel="noopener noreferrer">{{ issue.epic_name }}</a></div>

@@ -106,6 +106,12 @@ class Issue(BaseModel):
         return summary if isinstance(summary, str) else None
 
     @property
+    def is_epic(self) -> bool:
+        """Return whether Jira identifies this issue as an epic."""
+        issue_type = self._fields.get("issuetype")
+        return isinstance(issue_type, dict) and issue_type.get("name") == "Epic"
+
+    @property
     def title(self) -> str | None:
         """Return Jira issue title."""
         return self.summary

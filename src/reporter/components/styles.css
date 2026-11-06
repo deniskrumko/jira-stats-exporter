@@ -159,7 +159,7 @@ h3 {
     background: #dfe1e6;
     color: #42526e;
 }
-.no-labels {
+.no-labels, .invalid-label {
     background: #ffebe6;
     color: #bf2600;
 }
@@ -348,7 +348,7 @@ h3 {
         background: #444c56;
         color: #c9d1d9;
     }
-    .no-labels {
+    .no-labels, .invalid-label {
         background: #5c1f1a;
         color: #ffb4a8;
     }

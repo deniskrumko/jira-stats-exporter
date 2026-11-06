@@ -1,5 +1,6 @@
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from app.app import App
 from app.resources import TIME_METRICS, Issue, IssueGroup
@@ -9,6 +10,49 @@ from reporter import HTMLReporter, MockReporterClient, UserReport
 from reporter.markup import render_jira_markup
 from teams import MockTeamsClient
 from users import MockUsersClient, User
+
+
+def test_report_recognizes_an_issue_that_is_itself_an_epic(tmp_path: Path) -> None:
+    """Avoid a missing-parent warning when Jira identifies the issue as an epic."""
+
+    class EpicJiraClient(MockJiraAPIClient):
+        """Return an epic with only the requested Jira fields."""
+
+        def search(
+            self,
+            jql: str,
+            fields: list[str] | None = None,
+            start_at: int = 0,
+            max_results: int = 50,
+        ) -> dict[str, Any]:
+            """Return an epic search result."""
+            issue_fields = {"summary": "Epic summary", "issuetype": {"name": "Epic"}}
+            return {
+                "total": 1,
+                "issues": [
+                    {
+                        "key": "ML-2304",
+                        "fields": {
+                            k: v for k, v in issue_fields.items() if fields is None or k in fields
+                        },
+                    }
+                ],
+            }
+
+    app = App(
+        api_client=EpicJiraClient(),
+        cf_client=MockJiraCustomFieldsClient(),
+        jql_client=JQLClient(),
+        users_client=MockUsersClient({"me": User(username="krumko")}),
+        teams_client=MockTeamsClient({}),
+    )
+    reporter = HTMLReporter(app.get_report_data, output_dir=tmp_path)
+    date_range = DateRange(start=date(2026, 5, 1), end=date(2026, 5, 7))
+
+    html = reporter.create_report(["me"], date_range).read_text(encoding="utf-8")
+
+    assert "Task has no parent task or epic link" not in html
+    assert '<div class="epic">Epic</div>' in html
 
 
 def test_app_returns_complete_report_data() -> None:
@@ -42,6 +86,7 @@ def test_app_returns_complete_report_data() -> None:
         "assignee",
         "creator",
         "parent",
+        "issuetype",
         "customfield_12606",
         "customfield_12602",
         "customfield_12603",
@@ -204,6 +249,53 @@ def test_html_reporter_shows_missing_labels(tmp_path: Path) -> None:
     assert '<div class="no-description">Task has no description</div>' in html
     assert "<summary>Show task description</summary>" not in html
     assert '<div class="metrics">' not in html
+
+
+def test_html_reporter_highlights_only_disallowed_labels(tmp_path: Path) -> None:
+    """Highlight labels outside the configured list, including an empty list."""
+    date_range = DateRange(start=date(2026, 5, 1), end=date(2026, 5, 7))
+    group = IssueGroup(
+        issues=[Issue(raw={"key": "ML-1", "fields": {"labels": ["ml-docs", "other"]}})]
+    )
+    report = UserReport(
+        user=User(username="krumko"), closed=group, kpi=group, in_progress=group, created=group
+    )
+    for allowed, expected in [
+        (None, ('class="label">ml-docs', 'class="label">other')),
+        (["ml-docs"], ('class="label">ml-docs', 'class="label invalid-label">other')),
+        ([], ('class="label invalid-label">ml-docs', 'class="label invalid-label">other')),
+    ]:
+        reporter = HTMLReporter(
+            lambda _user, _date_range, _progress: report,
+            output_dir=tmp_path,
+            allowed_labels=allowed,
+        )
+        html = reporter.create_report(["me"], date_range).read_text(encoding="utf-8")
+        assert all(fragment in html for fragment in expected)
+
+
+def test_html_reporter_matches_wildcards_against_whole_labels(tmp_path: Path) -> None:
+    """Allow wildcard matches without accepting partial or case-insensitive matches."""
+    date_range = DateRange(start=date(2026, 5, 1), end=date(2026, 5, 7))
+    issue = Issue(
+        raw={"key": "ML-1", "fields": {"labels": ["aqa", "aqa-allowed", "xaqa-test", "AQA-test"]}}
+    )
+    group = IssueGroup(issues=[issue])
+    report = UserReport(
+        user=User(username="krumko"), closed=group, kpi=group, in_progress=group, created=group
+    )
+    reporter = HTMLReporter(
+        lambda _user, _date_range, _progress: report,
+        output_dir=tmp_path,
+        allowed_labels=["aqa", "aqa-*"],
+    )
+
+    html = reporter.create_report(["me"], date_range).read_text(encoding="utf-8")
+
+    assert '<span class="label">aqa</span>' in html
+    assert '<span class="label">aqa-allowed</span>' in html
+    assert '<span class="label invalid-label">xaqa-test</span>' in html
+    assert '<span class="label invalid-label">AQA-test</span>' in html
 
 
 def test_html_reporter_shows_zero_metric_and_hides_all_empty_metrics(

@@ -216,6 +216,7 @@ class App:
                     "assignee",
                     "creator",
                     "parent",
+                    "issuetype",
                     self._cf_client.get_field_by_name("Epic Link"),
                 ]
             )

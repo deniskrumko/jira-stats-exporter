@@ -1,3 +1,4 @@
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from datetime import datetime
@@ -48,10 +49,16 @@ class HTMLReporter(ABCReporterClient):
         self,
         data_loader: ReportDataLoader,
         output_dir: Path = Path("/tmp/jira_stats_exporter/reports"),
+        allowed_labels: list[str] | None = None,
     ) -> None:
         """Initialize class instance."""
         self._data_loader = data_loader
         self._output_dir = output_dir
+        self._allowed_labels = (
+            [re.compile(re.escape(label).replace(r"\*", ".*")) for label in allowed_labels]
+            if allowed_labels is not None
+            else None
+        )
         self._template = _create_template_environment().get_template("report.html")
 
     def create_report(
@@ -90,11 +97,18 @@ class HTMLReporter(ABCReporterClient):
         """Render a complete HTML report document."""
         return self._template.render(
             reports=reports,
+            is_label_allowed=self._is_label_allowed,
             date_range=date_range,
             created_at=created_at,
             time_metrics=TIME_METRICS,
             format_duration=self._format_duration,
             render_jira_markup=render_jira_markup,
+        )
+
+    def _is_label_allowed(self, label: str) -> bool:
+        """Check whether a label matches an allowed pattern."""
+        return self._allowed_labels is None or any(
+            pattern.fullmatch(label) for pattern in self._allowed_labels
         )
 
     @staticmethod

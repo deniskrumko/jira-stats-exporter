@@ -14,6 +14,9 @@ api_token = "<your_api_token>"
 [cli]
 max_summary_length = 120
 
+[jira]
+allowed_labels = ["ml-docs", "ml-research", "ml-technical"]
+
 [teams.backend]
 name = "Backend team"
 default = true
@@ -26,6 +29,11 @@ bro = "solovyev"
 sis = "cherednichenko"
 gav = "baursak"
 ```
+
+The `[jira]` section and `allowed_labels` are optional. When configured, labels outside
+the list are highlighted in red in HTML reports. An empty list marks every label as
+not allowed. Use `*` to match any sequence of characters, for example `aqa-*` matches
+`aqa-allowed`.
 
 # Basic usage
 
