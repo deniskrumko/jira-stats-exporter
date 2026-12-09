@@ -39,14 +39,17 @@ not allowed. Use `*` to match any sequence of characters, for example `aqa-*` ma
 
 - `uv run cli <command>` - run a specific command
 
+Pass `-w` (`--week`), `-q` (`--quarter`), `-m` (`--month`), or `-d` (`--day`)
+without a number to select the current period, just as with an explicit `0`.
+
 ## Commands
 
 - `me` - show response from `<jira_base_url>/rest/api/2/myself` to check if auth works
 - `issue <issue_id>` - show details for a specific issue
-- `closed --week 0` - show closed issues for the current week
+- `closed --week` - show closed issues for the current week
 - `closed --team backend --quarter -1` - show closed issues for past quarter for team backend
 - `kpi --team backend --quarter -1` - show KPI-tracked issues for past quarter for team backend
-- `created --user krumko --month 0` - show issues created by a user this month
+- `created --user krumko --month` - show issues created by a user this month
 - `created --team backend --quarter -1` - show issues created by team members last quarter
 - `closed --week 0 --jql` - show closed issues and the generated JQL query
 - `report --week 0` - create and open an HTML report for the current user

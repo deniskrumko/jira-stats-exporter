@@ -58,26 +58,34 @@ def add_date_range_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-w",
         "--week",
+        nargs="?",
+        const=0,
         type=int,
-        help="ISO week number or negative relative week",
+        help="ISO week number or negative relative week (omit the value for the current week)",
     )
     parser.add_argument(
         "-q",
         "--quarter",
+        nargs="?",
+        const=0,
         type=int,
-        help="Quarter number or negative relative quarter",
+        help="Quarter number or negative relative quarter (omit the value for the current quarter)",
     )
     parser.add_argument(
         "-m",
         "--month",
+        nargs="?",
+        const=0,
         type=int,
-        help="Month number or negative relative month",
+        help="Month number or negative relative month (omit the value for the current month)",
     )
     parser.add_argument(
         "-d",
         "--day",
+        nargs="?",
+        const=0,
         type=int,
-        help="Day of year or negative relative day",
+        help="Day of year or negative relative day (omit the value for today)",
     )
     parser.add_argument(
         "--from",

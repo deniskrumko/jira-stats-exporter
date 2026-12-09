@@ -182,6 +182,30 @@ def test_parser_reads_kpi_user_and_date_range() -> None:
     assert args.to_date == "2026-05-31"
 
 
+@pytest.mark.parametrize(
+    ("command", "flag", "period"),
+    [
+        ("closed", "-w", "week"),
+        ("closed", "--day", "day"),
+        ("kpi", "-q", "quarter"),
+        ("kpi", "--week", "week"),
+        ("created", "-m", "month"),
+        ("created", "--quarter", "quarter"),
+        ("report", "-d", "day"),
+        ("report", "--month", "month"),
+    ],
+)
+@pytest.mark.parametrize(("values", "expected"), [([], 0), (["0"], 0), (["-1"], -1), (["2"], 2)])
+def test_parser_reads_optional_period_value(
+    command: str, flag: str, period: str, values: list[str], expected: int
+) -> None:
+    """Use zero for a bare period flag and preserve explicit values."""
+    args = build_parser().parse_args([command, flag, *values, "--user", "krumko"])
+
+    assert getattr(args, period) == expected
+    assert args.user == "krumko"
+
+
 @pytest.mark.parametrize("command", ["closed", "kpi", "created", "inprogress"])
 def test_parser_reads_jql_flag(command: str) -> None:
     """Enable generated JQL output for issue-list commands."""
