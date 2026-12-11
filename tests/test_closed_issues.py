@@ -35,6 +35,7 @@ def test_closed_returns_issue_links_and_average_ttm() -> None:
     assert api_client.search_calls[0]["fields"] == [
         "key",
         "summary",
+        "status",
         "customfield_12602",
         "customfield_12603",
         "customfield_12604",

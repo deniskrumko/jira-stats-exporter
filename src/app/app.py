@@ -95,7 +95,7 @@ class App:
         """Return closed issues for a responsible user during a date range."""
         user = self._users_client.get_user(responsible)
         jql = self._jql_client.closed_issues(user, date_range)
-        fields = self._get_fields(with_summary)
+        fields = self._get_fields(with_summary, with_status=True)
         return self._get_issue_group(jql, fields, user=user, date_range=date_range)
 
     def get_in_progress_issues(
@@ -103,10 +103,10 @@ class App:
         assignee: str,
         with_summary: bool = True,
     ) -> IssueGroup:
-        """Return closed issues for a responsible user during a date range."""
+        """Return in-progress issues assigned to a user."""
         user = self._users_client.get_user(assignee)
         jql = self._jql_client.in_progress_issues(user)
-        fields = self._get_fields(with_summary)
+        fields = self._get_fields(with_summary, with_status=True)
         return self._get_issue_group(jql, fields, user=user)
 
     def get_kpi_tracked_issues(
@@ -130,7 +130,7 @@ class App:
         """Return issues created by a user during a date range."""
         user = self._users_client.get_user(creator)
         jql = self._jql_client.created_issues(user, date_range)
-        fields = self._get_fields(with_summary, with_metrics=False)
+        fields = self._get_fields(with_summary, with_metrics=False, with_status=True)
         return self._get_issue_group(
             jql,
             fields,
@@ -210,6 +210,8 @@ class App:
         with_summary: bool = True,
         with_metrics: bool = True,
         with_details: bool = False,
+        *,
+        with_status: bool = False,
     ) -> list[str]:
         """Return Jira fields needed for an issue search."""
         fields = ["key"]
@@ -229,6 +231,8 @@ class App:
                     self._cf_client.get_field_by_name("Epic Link"),
                 ]
             )
+        elif with_status:
+            fields.append("status")
 
         if with_metrics:
             fields.extend(self._get_metric_fields().values())

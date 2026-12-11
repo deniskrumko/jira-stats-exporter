@@ -211,7 +211,7 @@ def test_parser_reads_optional_period_value(
     assert args.user == "krumko"
 
 
-@pytest.mark.parametrize("command", ["closed", "kpi", "created", "inprogress"])
+@pytest.mark.parametrize("command", ["closed", "kpi", "created", "in-progress"])
 def test_parser_reads_jql_flag(command: str) -> None:
     """Enable generated JQL output for issue-list commands."""
     args = build_parser().parse_args([command, "--jql"])
@@ -219,7 +219,7 @@ def test_parser_reads_jql_flag(command: str) -> None:
     assert args.jql is True
 
 
-@pytest.mark.parametrize("command", ["closed", "kpi", "created", "inprogress"])
+@pytest.mark.parametrize("command", ["closed", "kpi", "created", "in-progress"])
 @pytest.mark.parametrize("flag", ["-s", "--stats-only"])
 def test_parser_reads_stats_only_flag(command: str, flag: str) -> None:
     """Enable statistics-only output for issue-list commands."""
@@ -452,7 +452,7 @@ def test_kpi_command_requests_kpi_tracked_issues(capsys) -> None:
 def test_in_progress_command_requests_in_progress_issues(capsys) -> None:
     """Dispatch in-progress issues through the shared user workflow."""
     app = FakeApp()
-    args = build_parser().parse_args(["inprogress", "-u", "krumko"])
+    args = build_parser().parse_args(["in-progress", "-u", "krumko"])
 
     CLIApp(app).run(args)
 
@@ -462,13 +462,78 @@ def test_in_progress_command_requests_in_progress_issues(capsys) -> None:
     assert "ML-1234" in output
 
 
+@pytest.mark.parametrize("flag", ["-j", "--json"])
+@pytest.mark.parametrize("command", ["closed", "created", "in-progress"])
+def test_issue_list_commands_print_plain_json(
+    app: App, command: str, flag: str, capsys, monkeypatch
+) -> None:
+    """Fetch Jira statuses and print issue fields with no terminal formatting."""
+    summary = "[red]Настройка отчёта[/red] " * 10
+    status = "В работе"
+    issue = {"key": "ML-1234", "fields": {"summary": summary, "status": {"name": status}}}
+    request = Mock(
+        return_value=httpx.Response(
+            200,
+            json={"total": 1, "issues": [issue]},
+            request=httpx.Request("POST", "https://jira.example.com/rest/api/2/search"),
+        )
+    )
+    monkeypatch.setattr(httpx.Client, "request", request)
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    arguments = [command, flag]
+    if command != "in-progress":
+        arguments.append("--week")
+
+    CLIApp(app).run(build_parser().parse_args(arguments))
+
+    assert "status" in request.call_args.kwargs["json"]["fields"]
+    output = capsys.readouterr()
+    assert json.loads(output.out) == [
+        {
+            "key": "ML-1234",
+            "summary": summary,
+            "url": "https://jira.example.com/browse/ML-1234",
+            "status": status,
+        }
+    ]
+    assert output.err == ""
+
+
+def test_closed_team_json_combines_issues_and_prints_jql_to_stderr(capsys, monkeypatch) -> None:
+    """Emit one array for the team and keep the requested JQL off stdout."""
+    app = FakeApp()
+    issues = [app.issue("ML-1"), app.issue("ML-2")]
+    del issues[1].raw["fields"]["status"]
+    monkeypatch.setattr(app, "issue", Mock(side_effect=issues))
+    args = build_parser().parse_args(["closed", "--team", "ml", "--week", "--json", "--jql"])
+
+    CLIApp(app).run(args)
+
+    output = capsys.readouterr()
+    assert [(issue["key"], issue["status"]) for issue in json.loads(output.out)] == [
+        ("ML-1", "Open"),
+        ("ML-2", None),
+    ]
+    assert "JQL (krumko):\nclosed JQL for krumko" in output.err
+    assert "JQL (pupa):\nclosed JQL for pupa" in output.err
+
+
+def test_closed_command_prints_empty_json_list(capsys) -> None:
+    """Emit an empty JSON array when Jira returns no issues."""
+    args = build_parser().parse_args(["closed", "--week", "--json"])
+
+    CLIApp(FakeApp(empty_closed=True)).run(args)
+
+    assert json.loads(capsys.readouterr().out) == []
+
+
 @pytest.mark.parametrize(
     "arguments",
     [
         ["closed", "--from", "2026-05-01", "--to", "2026-05-31"],
         ["kpi", "--from", "2026-05-01", "--to", "2026-05-31"],
         ["created", "--from", "2026-05-01", "--to", "2026-05-31"],
-        ["inprogress"],
+        ["in-progress"],
     ],
 )
 def test_stats_only_hides_issue_details(arguments: list[str], capsys) -> None:
@@ -512,7 +577,7 @@ def test_stats_only_keeps_statistics(capsys) -> None:
             ["created", "--from", "2026-05-01", "--to", "2026-05-31"],
             "created JQL for me",
         ),
-        (["inprogress"], "in-progress JQL for me"),
+        (["in-progress"], "in-progress JQL for me"),
     ],
 )
 def test_issue_list_commands_print_jql_at_end(

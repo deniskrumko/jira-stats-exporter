@@ -25,7 +25,7 @@ class CLICommands(StrEnum):
     CLOSED = "closed"
     KPI = "kpi"
     CREATED = "created"
-    IN_PROGRESS = "inprogress"
+    IN_PROGRESS = "in-progress"
     REPORT = "report"
 
 

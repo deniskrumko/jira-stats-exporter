@@ -5,6 +5,7 @@ import webbrowser
 from collections.abc import Callable
 
 from rich import print
+from rich.console import Console
 
 from app.app import App
 from app.config import AppConfig, CLIConfig, resolve_config_path
@@ -18,7 +19,6 @@ from .parser import build_parser
 from .resources import DEFAULT_TEAM_MARKER, CLICommands
 
 type IssueGroupLoader = Callable[[str], IssueGroup]
-type IssueGroupRenderer = Callable[[IssueGroup], None]
 
 
 def main() -> None:
@@ -26,7 +26,7 @@ def main() -> None:
     try:
         CLIApp().run(build_parser().parse_args())
     except KeyboardInterrupt:
-        print("\n[red]Goodbye![/]")
+        Console(stderr=True).print("\n[red]Команда прервана[/]")
 
 
 class CLIApp:
@@ -92,7 +92,7 @@ class CLIApp:
                 self._app.get_report_data, allowed_labels=config.jira.allowed_labels
             )
         except Exception as e:
-            print(f"[red]Failed to init app:\n{e!r}[/]")
+            Console(stderr=True).print("[red]Не удалось запустить приложение[/]")
             traceback.print_exception(e)
             exit(1)
 
@@ -164,77 +164,45 @@ class CLIApp:
     def _show_closed(self, args: argparse.Namespace) -> None:
         """Show closed issues."""
         date_range = self._resolve_date_range(args)
-        issue_groups, team = self._show_for_users(
+        self._show_issue_list(
             args,
-            lambda user: self.app.get_closed_issues(
-                user,
-                date_range,
-            ),
-            lambda issue_group: self._printer.print_issue_group(
-                issue_group,
-                show_details=not args.stats_only,
-            ),
+            lambda user: self.app.get_closed_issues(user, date_range),
+            show_team_summary=True,
         )
-
-        if team:
-            self._printer.print_team_summary(issue_groups)
-        if args.jql:
-            self._printer.print_jql(issue_groups)
 
     def _show_kpi(self, args: argparse.Namespace) -> None:
         """Show KPI-tracked issues."""
         date_range = self._resolve_date_range(args)
-        issue_groups, team = self._show_for_users(
+        self._show_issue_list(
             args,
-            lambda user: self.app.get_kpi_tracked_issues(
-                user,
-                date_range,
-            ),
-            lambda issue_group: self._printer.print_issue_group(
-                issue_group,
-                show_details=not args.stats_only,
-            ),
+            lambda user: self.app.get_kpi_tracked_issues(user, date_range),
+            show_team_summary=True,
         )
-
-        if team:
-            self._printer.print_team_summary(issue_groups)
-        if args.jql:
-            self._printer.print_jql(issue_groups)
 
     def _show_in_progress(self, args: argparse.Namespace) -> None:
         """Show in-progress issues."""
-        issue_groups, _ = self._show_for_users(
+        self._show_issue_list(
             args,
             self.app.get_in_progress_issues,
-            lambda issue_group: self._printer.print_issue_group(
-                issue_group,
-                show_issues_number=False,
-                show_metrics=False,
-                show_details=not args.stats_only,
-            ),
+            show_issues_number=False,
+            show_metrics=False,
         )
-        if args.jql:
-            self._printer.print_jql(issue_groups)
 
     def _show_created(self, args: argparse.Namespace) -> None:
         """Show issues created by a user during a date range."""
         date_range = self._resolve_date_range(args)
-        issue_groups, _ = self._show_for_users(
+        self._show_issue_list(
             args,
             lambda user: self.app.get_created_issues(user, date_range),
-            lambda issue_group: self._printer.print_issue_group(
-                issue_group,
-                show_metrics=False,
-                show_details=not args.stats_only,
-            ),
+            show_metrics=False,
         )
-        if args.jql:
-            self._printer.print_jql(issue_groups)
 
     def _show_report(self, args: argparse.Namespace) -> None:
         """Create and open an HTML report."""
         date_range = self._resolve_date_range(args)
-        users, _ = self._get_users_and_team(args)
+        users, team = self._get_users_and_team(args)
+        if team:
+            self._printer.print_team(team)
         self._print_report_progress("Подготовка отчёта")
         report_path = self.reporter.create_report(
             users,
@@ -260,24 +228,41 @@ class CLIApp:
         except ValueError as error:
             raise SystemExit(str(error)) from error
 
-    def _show_for_users(
+    def _show_issue_list(
         self,
         args: argparse.Namespace,
         loader: IssueGroupLoader,
-        renderer: IssueGroupRenderer,
-    ) -> tuple[list[IssueGroup], Team | None]:
-        """Load and render issue groups for selected users."""
+        *,
+        show_team_summary: bool = False,
+        show_issues_number: bool = True,
+        show_metrics: bool = True,
+    ) -> None:
+        """Load issues for selected users and print them in the requested format."""
         users, team = self._get_users_and_team(args)
-        issue_groups: list[IssueGroup] = []
-        for index, user in enumerate(users):
-            if index > 0:
-                self._printer.print_separator()
+        json_output = getattr(args, "json", False)
+        if json_output:
+            issue_groups = [loader(user) for user in users]
+            self._printer.print_issue_list_json(issue_groups)
+        else:
+            if team:
+                self._printer.print_team(team)
+            issue_groups = []
+            for index, user in enumerate(users):
+                if index > 0:
+                    self._printer.print_separator()
+                issue_group = loader(user)
+                issue_groups.append(issue_group)
+                self._printer.print_issue_group(
+                    issue_group,
+                    show_issues_number=show_issues_number,
+                    show_metrics=show_metrics,
+                    show_details=not args.stats_only,
+                )
+            if team and show_team_summary:
+                self._printer.print_team_summary(issue_groups)
 
-            issue_group = loader(user)
-            issue_groups.append(issue_group)
-            renderer(issue_group)
-
-        return issue_groups, team
+        if args.jql:
+            self._printer.print_jql(issue_groups, stderr=json_output)
 
     @staticmethod
     def _current_branch() -> str:
@@ -301,18 +286,13 @@ class CLIApp:
         self,
         args: argparse.Namespace,
     ) -> tuple[list[str], Team | None]:
-        users: list[str] = [args.user]
-        team = None
+        """Resolve a selected user or team without rendering output."""
+        if args.team is None:
+            return [args.user], None
 
-        if args.team is not None:
-            team_name = None if args.team == DEFAULT_TEAM_MARKER else args.team
-            try:
-                team = self.app.get_team(team_name)
-                users = team.users
-            except (FileNotFoundError, ValueError) as error:
-                raise SystemExit(str(error)) from error
-
-        if team:
-            self._printer.print_team(team)
-
-        return users, team
+        team_name = None if args.team == DEFAULT_TEAM_MARKER else args.team
+        try:
+            team = self.app.get_team(team_name)
+        except (FileNotFoundError, ValueError) as error:
+            raise SystemExit(str(error)) from error
+        return team.users, team

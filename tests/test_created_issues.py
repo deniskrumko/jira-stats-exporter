@@ -25,7 +25,7 @@ def test_created_returns_issues_for_resolved_user_and_date_range() -> None:
     assert issue_group.user == User(username="turdubaev", aliases=["arstan"])
     assert issue_group.date_range == date_range
     assert issue_group.metrics is None
-    assert api_client.search_calls[0]["fields"] == ["key", "summary"]
+    assert api_client.search_calls[0]["fields"] == ["key", "summary", "status"]
     assert api_client.search_calls[0]["jql"] == (
         'creator in (turdubaev)\nAND created >= "2026-05-01"\nAND created < "2026-06-01"'
     )

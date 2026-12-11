@@ -17,14 +17,19 @@ def add_config_argument(
     )
 
 
-def add_issue_output_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add Jira issue output options to a command parser."""
+def add_json_argument(parser: argparse.ArgumentParser | argparse._MutuallyExclusiveGroup) -> None:
+    """Add the shared option for plain JSON output."""
     parser.add_argument(
         "-j",
         "--json",
         action="store_true",
-        help="Вывести данные задачи Jira в JSON без подсветки",
+        help="Вывести результат в JSON без подсветки",
     )
+
+
+def add_issue_output_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add Jira issue output options to a command parser."""
+    add_json_argument(parser)
     parser.add_argument(
         "-d",
         "--description",
@@ -106,22 +111,25 @@ def add_date_range_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_jql_argument(parser: argparse.ArgumentParser) -> None:
-    """Add an option for showing the generated JQL query."""
+def add_issue_list_output_arguments(
+    parser: argparse.ArgumentParser, *, supports_json: bool = False
+) -> None:
+    """Add output options to an issue list command."""
     parser.add_argument(
         "--jql",
         action="store_true",
-        help="Show the generated JQL query after command output",
+        help="Показать сгенерированный JQL-запрос",
     )
 
-
-def add_stats_only_argument(parser: argparse.ArgumentParser) -> None:
-    """Add an option for hiding issue details from command output."""
-    parser.add_argument(
+    formats: argparse.ArgumentParser | argparse._MutuallyExclusiveGroup = parser
+    if supports_json:
+        formats = parser.add_mutually_exclusive_group()
+        add_json_argument(formats)
+    formats.add_argument(
         "-s",
         "--stats-only",
         action="store_true",
-        help="Show statistics without issue details",
+        help="Показать только статистику по задачам",
     )
 
 
@@ -188,8 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_user_argument(closed_parser, "responsible")
     add_team_argument(closed_parser)
     add_date_range_arguments(closed_parser)
-    add_jql_argument(closed_parser)
-    add_stats_only_argument(closed_parser)
+    add_issue_list_output_arguments(closed_parser, supports_json=True)
 
     kpi_parser = subparsers.add_parser(
         CLICommands.KPI,
@@ -199,8 +206,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_user_argument(kpi_parser, "responsible")
     add_team_argument(kpi_parser)
     add_date_range_arguments(kpi_parser)
-    add_jql_argument(kpi_parser)
-    add_stats_only_argument(kpi_parser)
+    add_issue_list_output_arguments(kpi_parser)
 
     created_parser = subparsers.add_parser(
         CLICommands.CREATED,
@@ -210,18 +216,16 @@ def build_parser() -> argparse.ArgumentParser:
     add_user_argument(created_parser, "creator")
     add_team_argument(created_parser)
     add_date_range_arguments(created_parser)
-    add_jql_argument(created_parser)
-    add_stats_only_argument(created_parser)
+    add_issue_list_output_arguments(created_parser, supports_json=True)
 
     in_progress_parser = subparsers.add_parser(
         CLICommands.IN_PROGRESS,
-        help="Show in-progress Jira issue links",
+        help="Показать задачи Jira в работе",
     )
     add_config_argument(in_progress_parser, argparse.SUPPRESS)
     add_user_argument(in_progress_parser, "responsible")
     add_team_argument(in_progress_parser)
-    add_jql_argument(in_progress_parser)
-    add_stats_only_argument(in_progress_parser)
+    add_issue_list_output_arguments(in_progress_parser, supports_json=True)
 
     report_parser = subparsers.add_parser(
         CLICommands.REPORT,

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from rich import get_console, print
+from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 from rich.syntax import Syntax
@@ -42,6 +43,20 @@ class CLIPrinter:
             return
 
         print(output)
+
+    def print_issue_list_json(self, issue_groups: list[IssueGroup]) -> None:
+        """Print a flat JSON array of issue summaries from all selected users."""
+        issues = [
+            {
+                "key": issue.code,
+                "summary": issue.summary,
+                "url": issue.url,
+                "status": issue.status,
+            }
+            for issue_group in issue_groups
+            for issue in issue_group.issues
+        ]
+        self.print_json(issues, plain=True)
 
     def print_issue(self, issue: Issue, show_description: bool = False) -> None:
         """Print Jira issue details."""
@@ -99,14 +114,15 @@ class CLIPrinter:
         print(f"\n[bold green]Total tasks: {total_tasks}\nAverage TTM: {avg_ttm}[/]")
 
     @staticmethod
-    def print_jql(issue_groups: list[IssueGroup]) -> None:
+    def print_jql(issue_groups: list[IssueGroup], *, stderr: bool = False) -> None:
         """Print generated JQL queries after command output."""
+        console = Console(stderr=True) if stderr else get_console()
         show_users = len(issue_groups) > 1
         for issue_group in issue_groups:
             if issue_group.jql is None:
                 continue
             user = f" ({escape(str(issue_group.user))})" if show_users else ""
-            print(f"\n[bold]JQL{user}:[/]\n{escape(issue_group.jql)}")
+            console.print(f"\n[bold]JQL{user}:[/]\n{escape(issue_group.jql)}")
 
     @staticmethod
     def print_separator() -> None:
