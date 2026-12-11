@@ -1,3 +1,4 @@
+import builtins
 import json
 from pathlib import Path
 
@@ -33,9 +34,14 @@ class CLIPrinter:
         footer = Text.assemble(("Config file: ", "bold"), (str(path), "cyan"))
         console.print(footer, soft_wrap=True)
 
-    def print_json(self, payload: object) -> None:
+    def print_json(self, payload: object, *, plain: bool = False) -> None:
         """Print a payload as formatted JSON."""
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        output = json.dumps(payload, indent=2, ensure_ascii=False)
+        if plain:
+            builtins.print(output)
+            return
+
+        print(output)
 
     def print_issue(self, issue: Issue, show_description: bool = False) -> None:
         """Print Jira issue details."""

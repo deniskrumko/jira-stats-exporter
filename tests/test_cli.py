@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import Mock
@@ -139,10 +140,10 @@ def test_parser_reads_config_after_command() -> None:
 
 def test_parser_reads_issue_output_flags() -> None:
     """Read output flags for issue command."""
-    args = build_parser().parse_args(["issue", "ML-1234", "--raw", "-d"])
+    args = build_parser().parse_args(["issue", "ML-1234", "--json", "-d"])
 
     assert args.key == "ML-1234"
-    assert args.raw is True
+    assert args.json is True
     assert args.description is True
 
 
@@ -318,16 +319,25 @@ def test_issue_command_hides_epic_when_issue_has_no_epic(capsys) -> None:
     assert "Epic Name:" not in output
 
 
-def test_issue_command_prints_raw_json(capsys) -> None:
-    """Print raw Jira issue JSON when raw flag is enabled."""
-    args = build_parser().parse_args(["issue", "ML-1234", "--raw"])
+@pytest.mark.parametrize("flag", ["-j", "--json"])
+@pytest.mark.parametrize("command", [["issue", "ML-1234"], ["cur"], ["current"]])
+def test_issue_commands_print_plain_json(command, flag, capsys, monkeypatch) -> None:
+    """Print parseable JSON and preserve Jira text when colors are enabled."""
+    app = FakeApp()
+    issue = app.issue("ML-1234")
+    issue.raw["fields"]["summary"] = "[red]Настройка отчёта[/red]"
+    monkeypatch.setattr(app, "issue", lambda key: issue)
+    monkeypatch.setattr(
+        "app.cli.subprocess.run",
+        lambda *args, **kwargs: CompletedProcess(args, 0, stdout="ML-1234\n"),
+    )
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    args = build_parser().parse_args([*command, flag])
 
-    CLIApp(FakeApp()).run(args)
+    CLIApp(app).run(args)
 
     output = capsys.readouterr().out
-    assert '"key": "ML-1234"' in output
-    assert '"summary": "Report configuration"' in output
-    assert "Title:" not in output
+    assert json.loads(output) == issue.raw
 
 
 def test_current_issue_command_uses_git_branch(monkeypatch, capsys) -> None:

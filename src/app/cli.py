@@ -130,7 +130,7 @@ class CLIApp:
         """Show Jira issue data for parsed CLI arguments."""
         self._show_issue(
             args.key,
-            raw=args.raw,
+            json_output=args.json,
             show_description=args.description,
         )
 
@@ -138,7 +138,7 @@ class CLIApp:
         """Show the current Jira issue for parsed CLI arguments."""
         self._show_issue(
             self._current_branch(),
-            raw=args.raw,
+            json_output=args.json,
             show_description=args.description,
             open_in_browser=args.open,
         )
@@ -146,7 +146,7 @@ class CLIApp:
     def _show_issue(
         self,
         key: str,
-        raw: bool = False,
+        json_output: bool,
         show_description: bool = False,
         open_in_browser: bool = False,
     ) -> None:
@@ -155,8 +155,8 @@ class CLIApp:
         if open_in_browser and issue.url:
             webbrowser.open(issue.url)
 
-        if raw:
-            self._printer.print_json(issue.raw)
+        if json_output:
+            self._printer.print_json(issue.raw, plain=True)
             return
 
         self._printer.print_issue(issue, show_description=show_description)

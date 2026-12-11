@@ -20,9 +20,10 @@ def add_config_argument(
 def add_issue_output_arguments(parser: argparse.ArgumentParser) -> None:
     """Add Jira issue output options to a command parser."""
     parser.add_argument(
-        "--raw",
+        "-j",
+        "--json",
         action="store_true",
-        help="Show raw Jira issue JSON",
+        help="Вывести данные задачи Jira в JSON без подсветки",
     )
     parser.add_argument(
         "-d",
