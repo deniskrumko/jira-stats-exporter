@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
+from time import monotonic, sleep
 from typing import Any
 
 import httpx
@@ -51,13 +52,15 @@ class ABCJiraAPIClient(ABC):
 class JiraAPIClient(ABCJiraAPIClient):
     """HTTP client for Jira REST API endpoints used by the exporter."""
 
-    def __init__(self, base_url: str, api_token: str) -> None:
+    def __init__(self, base_url: str, api_token: str, *, request_delay: float = 0.0) -> None:
         """Initialize class instance."""
         self.base_url = base_url.rstrip("/")
         self.api_token = api_token
+        self._request_delay = request_delay
+        self._next_request_at = 0.0
 
     @classmethod
-    def from_config(cls, config: JiraAPIConfig) -> "JiraAPIClient":
+    def from_config(cls, config: JiraAPIConfig, *, request_delay: float = 0.0) -> "JiraAPIClient":
         """Create a JiraAPIClient from a JiraAPIConfig."""
         if not config.base_url:
             raise RuntimeError("JIRA_BASE_URL not set")
@@ -65,7 +68,7 @@ class JiraAPIClient(ABCJiraAPIClient):
         if not config.api_token:
             raise RuntimeError("JIRA_API_TOKEN not set")
 
-        return cls(config.base_url, config.api_token)
+        return cls(config.base_url, config.api_token, request_delay=request_delay)
 
     def me(self) -> dict[str, Any]:
         """Fetch information about the authenticated Jira user."""
@@ -125,34 +128,41 @@ class JiraAPIClient(ABCJiraAPIClient):
 
     def fields(self) -> list[Any]:
         """Fetch Jira field metadata."""
-        fields = self._get_json("/rest/api/2/field")
+        fields = self._request_json("GET", "/rest/api/2/field")
         if not isinstance(fields, list):
             raise RuntimeError("Unexpected Jira fields response")
         return fields
 
     def _get(self, url: str) -> dict[str, Any]:
         """Fetch a Jira endpoint and require a JSON object response."""
-        payload = self._get_json(url)
+        payload = self._request_json("GET", url)
         if not isinstance(payload, dict):
             raise RuntimeError(f"Unexpected Jira response for {url}")
         return payload
 
-    def _get_json(self, url: str) -> dict | list:
-        """Fetch a Jira endpoint and return the decoded JSON response."""
-        with httpx.Client(**self._default_request_params) as client:
-            response = client.get(url)
-            response.raise_for_status()
-            return response.json()
-
     def _post(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Post to a Jira endpoint and require a JSON object response."""
+        response_payload = self._request_json("POST", url, json=payload)
+        if not isinstance(response_payload, dict):
+            raise RuntimeError(f"Unexpected Jira response for {url}")
+        return response_payload
+
+    def _request_json(
+        self, method: str, url: str, *, json: dict[str, Any] | None = None
+    ) -> dict[str, Any] | list[Any]:
+        """Wait for the next request slot and decode the Jira response."""
         with httpx.Client(**self._default_request_params) as client:
-            response = client.post(url, json=payload)
+            remaining = self._next_request_at - monotonic()
+            if remaining > 0:
+                sleep(remaining)
+
+            try:
+                response = client.request(method, url, json=json)
+            finally:
+                self._next_request_at = monotonic() + self._request_delay
+
             response.raise_for_status()
-            response_payload = response.json()
-            if not isinstance(response_payload, dict):
-                raise RuntimeError(f"Unexpected Jira response for {url}")
-            return response_payload
+            return response.json()
 
     @property
     def _default_request_params(self) -> dict[str, Any]:

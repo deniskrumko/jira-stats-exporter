@@ -38,12 +38,14 @@ class App:
         self._epic_names: dict[str, str | None] = {}
 
     @classmethod
-    def from_config(cls, config: Path | AppConfig | None = None) -> "App":
+    def from_config(
+        cls, config: Path | AppConfig | None = None, *, request_delay: float = 0.0
+    ) -> "App":
         """Create an application from config."""
         if not isinstance(config, AppConfig):
             config = AppConfig.load(config)
 
-        api_client = JiraAPIClient.from_config(config.api)
+        api_client = JiraAPIClient.from_config(config.api, request_delay=request_delay)
         return cls(
             api_client=api_client,
             cf_client=JiraCustomFieldsClient(api_client),

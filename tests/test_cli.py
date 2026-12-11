@@ -2,13 +2,15 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import Mock
 
+import httpx
 import pytest
 
+from app.app import App
 from app.cli import DEFAULT_TEAM_MARKER, CLIApp, build_parser
 from app.config import CONFIG_ENV_VAR
 from app.resources import Issue, IssueGroup
 from core.date_ranges import DateRange
-from reporter import MockReporterClient
+from reporter import HTMLReporter, MockReporterClient
 from teams import Team
 from users import User
 
@@ -592,6 +594,33 @@ def test_report_command_creates_and_opens_current_user_report(
     assert "Отчёт создан" in output
     assert "jira-report.html" in output
     assert "Открытие отчёта в браузере" in output
+
+
+def test_report_command_aborts_when_jira_times_out_on_next_page(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """Propagate a Jira timeout after a successful page and discard the partial report."""
+    search_request = httpx.Request("POST", "https://jira.example.com/rest/api/2/search")
+    request = Mock(
+        side_effect=[
+            httpx.Response(200, json={"total": 101, "issues": []}, request=search_request),
+            httpx.ReadTimeout("Jira timed out", request=search_request),
+        ]
+    )
+    open_browser = Mock()
+    monkeypatch.setattr(httpx.Client, "request", request)
+    monkeypatch.setattr("app.cli.webbrowser.open", open_browser)
+    output_dir = tmp_path / "reports"
+    reporter = HTMLReporter(app.get_report_data, output_dir=output_dir)
+    args = build_parser().parse_args(["report", "--from", "2026-05-01", "--to", "2026-05-31"])
+
+    with pytest.raises(httpx.ReadTimeout, match="Jira timed out"):
+        CLIApp(app, reporter).run(args)
+
+    assert [call.kwargs["json"]["startAt"] for call in request.call_args_list] == [0, 100]
+    assert not output_dir.exists()
+    open_browser.assert_not_called()
+    assert "Отчёт создан" not in capsys.readouterr().out
 
 
 def test_report_command_uses_configured_team(tmp_path: Path, monkeypatch) -> None:

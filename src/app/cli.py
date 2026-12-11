@@ -86,7 +86,8 @@ class CLIApp:
         try:
             config = AppConfig.load(args.config)
             self._printer = CLIPrinter(config.cli)
-            self._app = App.from_config(config)
+            request_delay = 0.5 if args.command == CLICommands.REPORT else 0.0
+            self._app = App.from_config(config, request_delay=request_delay)
             self._reporter = HTMLReporter(
                 self._app.get_report_data, allowed_labels=config.jira.allowed_labels
             )

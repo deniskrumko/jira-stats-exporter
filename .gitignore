@@ -219,3 +219,4 @@ __marimo__/
 .examples/
 team.txt
 config.toml
+.gc_style
