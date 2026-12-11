@@ -22,5 +22,5 @@ class MockReporterClient(ABCReporterClient):
         """Record a report request and return the configured path."""
         self.calls.append((users, date_range))
         if progress is not None:
-            progress("Generating report")
+            progress("Формирование отчёта")
         return self.report_path

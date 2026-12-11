@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none';
     script-src 'none'; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none';
     object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Jira report {{ date_range.start.strftime("%Y-%m-%d") }} — {{ date_range.end.strftime("%Y-%m-%d") }}</title>
+  <title>Отчёт Jira {{ date_range.start.strftime("%Y-%m-%d") }} — {{ date_range.end.strftime("%Y-%m-%d") }}</title>
   <style>
 {% include "styles.css" %}
   </style>
@@ -15,19 +15,20 @@
 <body>
 <main class="report-layout">
   <aside class="user-navigation">
-    <h2>Users</h2>
-    <nav aria-label="Report users">
+    <h2>Пользователи</h2>
+    <nav aria-label="Пользователи и задачи">
       <ul>
 {% for report in reports %}
 {% set navigation_user_id = "user-" ~ loop.index %}
         <li>
           <a href="#{{ navigation_user_id }}">{{ report.user.username }}</a>
-          <ul class="status-navigation">
-            <li><a href="#{{ navigation_user_id }}-kpi">KPI ({{ report.kpi.count }})</a></li>
-            <li><a href="#{{ navigation_user_id }}-in-progress">In progress ({{ report.in_progress.count }})</a></li>
-            <li><a href="#{{ navigation_user_id }}-created">Created ({{ report.created.count }})</a></li>
-            <li><a href="#{{ navigation_user_id }}-closed">Closed ({{ report.closed.count }})</a></li>
+{% if report.issues %}
+          <ul class="issue-navigation">
+{% for item in report.issues %}
+            <li><a href="#{{ navigation_user_id }}-{{ item.issue.code }}">{{ item.issue.code }}</a></li>
+{% endfor %}
           </ul>
+{% endif %}
         </li>
 {% endfor %}
       </ul>
@@ -35,9 +36,9 @@
   </aside>
   <div class="report-content">
     <header>
-      <h1>Jira report</h1>
-      <div class="meta">Date range: {{ date_range.start.strftime("%Y-%m-%d") }} — {{ date_range.end.strftime("%Y-%m-%d") }}</div>
-      <div class="meta">Created: {{ created_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</div>
+      <h1>Отчёт Jira</h1>
+      <div class="meta">Период: {{ date_range.start.strftime("%Y-%m-%d") }} — {{ date_range.end.strftime("%Y-%m-%d") }}</div>
+      <div class="meta">Отчёт сформирован: {{ created_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</div>
     </header>
 {% for report in reports %}
 {% set user_id = "user-" ~ loop.index %}

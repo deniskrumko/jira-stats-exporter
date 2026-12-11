@@ -1,34 +1,43 @@
-<article class="issue">
+{% set issue = item.issue %}
+<article class="issue" id="{{ user_id }}-{{ issue.code }}">
   <div class="issue-title">
     <a href="{{ issue.url or '#' }}" target="_blank" rel="noopener noreferrer">{{ issue.code }}</a>
     <strong>{{ issue.summary or "—" }}</strong>
   </div>
-  <div class="epic">Assignee: {{ issue.assignee_display_name or "—" }} / Creator: {{ issue.creator_display_name or "—" }}</div>
+  <div class="epic">Исполнитель: {{ issue.assignee_display_name or "—" }} / Автор: {{ issue.creator_display_name or "—" }}</div>
 {% include "epic.html" %}
   <div class="issue-meta">
-    <span class="status">{{ issue.status or "—" }}</span>
+{% set status = (issue.status or "") | trim %}
+{% set status_variant, status_icon, status_label = status_badges.get(status | lower, ("", "", status or "—")) %}
+    <span class="status{% if status_variant %} status-{{ status_variant }}{% endif %}">{% if status_icon %}<span aria-hidden="true">{{ status_icon }}</span> {% endif %}{{ status_label }}</span>
+{% if item.is_kpi %}
+    <span class="report-tag report-tag-kpi"><span aria-hidden="true">🏆</span> KPI</span>
+{% endif %}
+{% if item.is_created %}
+    <span class="report-tag"><span aria-hidden="true">🛠️</span> Создана</span>
+{% endif %}
 {% if issue.labels %}
 {% for label in issue.labels %}
     <span class="label{% if not is_label_allowed(label) %} invalid-label{% endif %}">{{ label }}</span>
 {% endfor %}
 {% else %}
-    <span class="no-labels">No labels</span>
+    <span class="no-labels">Нет меток</span>
 {% endif %}
   </div>
 {% if issue.description and issue.description.strip() %}
   <details class="description-details">
-    <summary>Show task description</summary>
+    <summary>Показать описание задачи</summary>
     <div class="description">{{ render_jira_markup(issue.description, issue.url) | safe }}</div>
   </details>
 {% else %}
-  <div class="no-description">Task has no description</div>
+  <div class="no-description">У задачи нет описания</div>
 {% endif %}
 {% set metrics = issue.metrics or {} %}
 {% if metrics.values() | reject("none") | list %}
   <div class="metrics">
-{% for metric_name in time_metrics %}
+{% for metric_name, metric_label in metric_labels.items() %}
 {% set seconds = metrics.get(metric_name) %}
-    <div class="metric"><span>{{ metric_name }}</span>{{ "—" if seconds is none else format_duration(seconds) }}</div>
+    <div class="metric"><span>{{ metric_label }}</span>{{ "—" if seconds is none else format_duration(seconds) }}</div>
 {% endfor %}
   </div>
 {% endif %}

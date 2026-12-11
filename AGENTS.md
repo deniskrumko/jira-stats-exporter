@@ -17,7 +17,8 @@
 
 ## Coding Style
 
-- Write all source code, user-facing text, CLI and HTML output, tests, fixtures, comments, and documentation in English.
+- Write source code, comments, docstrings, tests, fixtures, and documentation in English.
+- Write user-facing UI text in Russian, including HTML report text and report command messages. Preserve Jira issue summaries, descriptions, usernames, and labels.
 - Add docstrings to created classes, methods and functions. Docstrings only in English. Always single-line docstrings, without args/return. Only one-line summary. For `__init__` methods write """Initialize class instance.""".
 - Avoid generic docstrings that start with words like "Represent"; describe the model directly.
 - Use Pydantic `BaseModel` for structured data models instead of dataclasses.

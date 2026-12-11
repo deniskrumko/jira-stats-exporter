@@ -1,9 +1,11 @@
 from pathlib import Path
 from subprocess import CompletedProcess
+from unittest.mock import Mock
 
 import pytest
 
 from app.cli import DEFAULT_TEAM_MARKER, CLIApp, build_parser
+from app.config import CONFIG_ENV_VAR
 from app.resources import Issue, IssueGroup
 from core.date_ranges import DateRange
 from reporter import MockReporterClient
@@ -231,6 +233,41 @@ def test_parser_reads_report_team_and_date_range() -> None:
     assert args.team == "ml"
     assert args.user == "me"
     assert args.week == 0
+
+
+@pytest.mark.parametrize("trailing_newline", ["", "\n"])
+def test_config_command_shows_file_and_absolute_path(
+    tmp_path: Path, monkeypatch, capsys, trailing_newline: str
+) -> None:
+    """Print literal TOML and its path without loading Jira credentials."""
+    path = tmp_path / "[green] config.toml"
+    contents = "# Keep [red] literal\n[cli]\nmax_summary_length = 120"
+    path.write_text(contents + trailing_newline, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(CONFIG_ENV_VAR, "other-config.toml")
+    args = build_parser().parse_args(["config", "--config", path.name])
+
+    CLIApp().run(args)
+
+    assert capsys.readouterr().out == f"{contents}\n\nConfig file: {path}\n"
+
+
+@pytest.mark.parametrize("use_env", [True, False])
+def test_config_edit_opens_selected_file(tmp_path: Path, monkeypatch, use_env: bool) -> None:
+    """Open an invalid TOML file in VS Code using the selected path."""
+    path = tmp_path / "jira config.toml"
+    path.write_text("[invalid", encoding="utf-8")
+    run = Mock()
+    monkeypatch.setattr("app.cli.subprocess.run", run)
+    argv = ["config", "edit"]
+    if use_env:
+        monkeypatch.setenv(CONFIG_ENV_VAR, str(path))
+    else:
+        argv.extend(["--config", str(path)])
+
+    CLIApp().run(build_parser().parse_args(argv))
+
+    run.assert_called_once_with(["code", str(path)], check=True)
 
 
 def test_me_command_prints_current_user(capsys) -> None:
@@ -550,10 +587,11 @@ def test_report_command_creates_and_opens_current_user_report(
     assert reporter.calls == [(["me"], date_range)]
     assert opened_urls == [report_path.resolve().as_uri()]
     output = capsys.readouterr().out
-    assert "Preparing report" in output
-    assert "Generating report" in output
+    assert "Подготовка отчёта" in output
+    assert "Формирование отчёта" in output
+    assert "Отчёт создан" in output
     assert "jira-report.html" in output
-    assert "Opening report in browser" in output
+    assert "Открытие отчёта в браузере" in output
 
 
 def test_report_command_uses_configured_team(tmp_path: Path, monkeypatch) -> None:

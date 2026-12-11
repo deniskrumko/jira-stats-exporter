@@ -1,4 +1,6 @@
 :root {
+    --neutral-badge-background: #dfe1e6;
+    --neutral-badge-text: #42526e;
     color-scheme: light dark;
     font-family: Inter, system-ui, sans-serif;
 }
@@ -22,7 +24,9 @@ main {
     border-radius: 14px;
     box-shadow: 0 3px 14px #091e4226;
     box-sizing: border-box;
+    max-height: calc(100dvh - 48px);
     max-width: 180px;
+    overflow-y: auto;
     padding: 20px;
     position: sticky;
     top: 24px;
@@ -41,14 +45,14 @@ main {
     display: grid;
     gap: 4px;
 }
-.user-navigation .status-navigation {
+.user-navigation .issue-navigation {
     border-left: 1px solid #dfe1e6;
     display: grid;
     gap: 4px;
     margin: 2px 0 8px 8px;
     padding-left: 7px;
 }
-.user-navigation .status-navigation a {
+.user-navigation .issue-navigation a {
     font-size: 0.85rem;
     padding: 5px 8px;
 }
@@ -82,9 +86,6 @@ h2 {
     padding-bottom: 12px;
     margin-top: 20px;
 }
-h2[id] {
-    scroll-margin-top: 88px;
-}
 h3 {
     margin-top: 28px;
 }
@@ -114,6 +115,10 @@ h3 {
     border-radius: 10px;
     min-width: 0;
     padding: 18px;
+    scroll-margin-top: 88px;
+}
+.issue:target {
+    border-color: #0052cc;
 }
 .issue-title {
     display: flex;
@@ -145,19 +150,31 @@ h3 {
     align-items: center;
     margin: 12px 0;
 }
-.status, .label, .no-labels {
+.status, .report-tag, .label, .no-labels {
     display: inline-block;
     border-radius: 999px;
     padding: 4px 12px;
     font-size: 0.9rem;
 }
-.status {
-    background: #deebff;
-    color: #0747a6;
+.status, .report-tag, .label {
+    background: var(--neutral-badge-background);
+    color: var(--neutral-badge-text);
 }
-.label {
-    background: #dfe1e6;
-    color: #42526e;
+.status-in-progress {
+    background: #20beff;
+    color: #082c48;
+}
+.status-closed {
+    background: #00a341;
+    color: #0b2113;
+}
+.status-resolved {
+    background: #ff7552;
+    color: #43180d;
+}
+.report-tag-kpi {
+    background: #f6d77a;
+    color: #553700;
 }
 .no-labels, .invalid-label {
     background: #ffebe6;
@@ -315,6 +332,8 @@ h3 {
     }
     .user-navigation {
         margin-bottom: 16px;
+        max-height: 45dvh;
+        max-width: none;
         position: static;
     }
     .user-navigation nav > ul {
@@ -323,6 +342,10 @@ h3 {
     }
 }
 @media (prefers-color-scheme: dark) {
+    :root {
+        --neutral-badge-background: #444c56;
+        --neutral-badge-text: #c9d1d9;
+    }
     body {
         background: #101214;
         color: #e6edf3;
@@ -333,7 +356,21 @@ h3 {
         background: #1b1f23;
     }
     .issue {
+        background: #22272e;
         border-color: #444c56;
+    }
+    .issue:target {
+        border-color: #8ab4f8;
+    }
+    .user-navigation a,
+    .issue-title a,
+    .description a,
+    .description-details summary {
+        color: #8ab4f8;
+    }
+    .user-navigation a:hover,
+    .user-navigation a:focus-visible {
+        background: #23344d;
     }
     .metric {
         background: #24292f;
@@ -343,10 +380,6 @@ h3 {
     .epic,
     .metric span {
         color: #9da7b3;
-    }
-    .label {
-        background: #444c56;
-        color: #c9d1d9;
     }
     .no-labels, .invalid-label {
         background: #5c1f1a;
@@ -358,7 +391,7 @@ h3 {
     .no-description {
         color: #ffb4a8;
     }
-    .user-navigation .status-navigation {
+    .user-navigation .issue-navigation {
         border-left-color: #444c56;
     }
     .description blockquote {

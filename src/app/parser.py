@@ -132,6 +132,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_config_argument(parser)
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    config_parser = subparsers.add_parser(
+        CLICommands.CONFIG,
+        help="Show the config file or open it in VS Code",
+    )
+    add_config_argument(config_parser, argparse.SUPPRESS)
+    config_subparsers = config_parser.add_subparsers(dest="config_action")
+    add_config_argument(
+        config_subparsers.add_parser("edit", help="Open the config file in VS Code"),
+        argparse.SUPPRESS,
+    )
+
     add_config_argument(
         subparsers.add_parser(
             CLICommands.ME,
@@ -212,7 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     report_parser = subparsers.add_parser(
         CLICommands.REPORT,
-        help="Create and open an HTML Jira report",
+        help="Создать и открыть HTML-отчёт Jira",
     )
     add_config_argument(report_parser, argparse.SUPPRESS)
     add_user_argument(report_parser, "report user")

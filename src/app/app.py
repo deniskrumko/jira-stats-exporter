@@ -11,7 +11,7 @@ from jira import (
     JiraCustomFieldsClient,
     JQLClient,
 )
-from reporter import ReportProgress, UserReport
+from reporter import ReportIssue, ReportProgress, UserReport
 from teams import ABCTeamsClient, Team, TeamsClient
 from users import ABCUsersClient, User, UsersClient
 
@@ -143,11 +143,11 @@ class App:
         date_range: DateRange,
         progress: ReportProgress | None = None,
     ) -> UserReport:
-        """Return complete categorized issue data for one report user."""
+        """Combine Jira search results into unique tagged issues for one report user."""
         user = self._users_client.get_user(username)
         fields = self._get_fields(with_details=True)
         epic_field = self._cf_client.get_field_by_name("Epic Link")
-        self._notify_report_progress(progress, user, "Loading closed issues")
+        self._notify_report_progress(progress, user, "Загрузка закрытых задач")
         closed = self._get_issue_group(
             self._jql_client.closed_issues(user, date_range),
             fields,
@@ -155,7 +155,7 @@ class App:
             date_range=date_range,
             epic_field=epic_field,
         )
-        self._notify_report_progress(progress, user, "Loading KPI tracked issues")
+        self._notify_report_progress(progress, user, "Загрузка задач KPI")
         kpi = self._get_issue_group(
             self._jql_client.kpi_tracked_issues(user, date_range),
             fields,
@@ -163,14 +163,14 @@ class App:
             date_range=date_range,
             epic_field=epic_field,
         )
-        self._notify_report_progress(progress, user, "Loading in-progress issues")
+        self._notify_report_progress(progress, user, "Загрузка задач в работе")
         in_progress = self._get_issue_group(
             self._jql_client.in_progress_issues(user),
             fields,
             user=user,
             epic_field=epic_field,
         )
-        self._notify_report_progress(progress, user, "Loading created issues")
+        self._notify_report_progress(progress, user, "Загрузка созданных задач")
         created = self._get_issue_group(
             self._jql_client.created_issues(user, date_range),
             fields,
@@ -178,12 +178,19 @@ class App:
             date_range=date_range,
             epic_field=epic_field,
         )
+        kpi_keys = {issue.code for issue in kpi.issues}
+        created_keys = {issue.code for issue in created.issues}
+        issues: dict[str, Issue] = {}
+        for group in (kpi, in_progress, created, closed):
+            for issue in group.issues:
+                issues.setdefault(issue.code, issue)
+
         return UserReport(
             user=user,
-            closed=closed,
-            kpi=kpi,
-            in_progress=in_progress,
-            created=created,
+            issues=[
+                ReportIssue(issue=issue, is_kpi=key in kpi_keys, is_created=key in created_keys)
+                for key, issue in issues.items()
+            ],
         )
 
     @staticmethod

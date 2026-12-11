@@ -1,14 +1,19 @@
 from pydantic import BaseModel
 
-from app.resources import IssueGroup
+from app.resources import Issue
 from users import User
 
 
+class ReportIssue(BaseModel):
+    """Jira issue with its report tags for one user."""
+
+    issue: Issue
+    is_kpi: bool = False
+    is_created: bool = False
+
+
 class UserReport(BaseModel):
-    """Collect report issue groups for one Jira user."""
+    """Collect unique report issues for one Jira user."""
 
     user: User
-    closed: IssueGroup
-    kpi: IssueGroup
-    in_progress: IssueGroup
-    created: IssueGroup
+    issues: list[ReportIssue]

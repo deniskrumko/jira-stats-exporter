@@ -44,6 +44,8 @@ without a number to select the current period, just as with an explicit `0`.
 
 ## Commands
 
+- `config` - show the TOML config followed by its absolute file path
+- `config edit` - open the config file in VS Code using the `code` command
 - `me` - show response from `<jira_base_url>/rest/api/2/myself` to check if auth works
 - `issue <issue_id>` - show details for a specific issue
 - `closed --week` - show closed issues for the current week

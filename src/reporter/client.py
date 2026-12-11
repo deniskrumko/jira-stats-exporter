@@ -6,7 +6,6 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
-from app.resources import TIME_METRICS
 from core.date_ranges import DateRange
 
 from .markup import render_jira_markup
@@ -16,6 +15,24 @@ type ReportProgress = Callable[[str], None]
 type ReportDataLoader = Callable[[str, DateRange, ReportProgress | None], UserReport]
 
 COMPONENTS_DIR = Path(__file__).parent / "components"
+
+METRIC_LABELS = {
+    "TTM": "TTM",
+    "Time in Progress": "Время в работе",
+    "Time in Review": "Время на проверке",
+    "Time in Resolved": "Время в статусе «Решена»",
+}
+
+STATUS_BADGES = {
+    "in progress": ("in-progress", "🏃", "В работе"),
+    "closed": ("closed", "✅", "Закрыта"),
+    "resolved": ("resolved", "⚠️", "Решена"),
+    "open": ("open", "📂", "Открытая"),
+}
+STATUS_BADGES.update(
+    {label.casefold(): (variant, icon, label) for variant, icon, label in STATUS_BADGES.values()}
+)
+STATUS_BADGES["открыта"] = STATUS_BADGES["open"]
 
 
 def _create_template_environment() -> Environment:
@@ -71,12 +88,12 @@ class HTMLReporter(ABCReporterClient):
         created_at = datetime.now().astimezone()
         reports = []
         for index, user in enumerate(users, start=1):
-            self._notify(progress, f"Collecting data for {user} ({index}/{len(users)})")
+            self._notify(progress, f"Сбор данных для {user} ({index}/{len(users)})")
             reports.append(self._data_loader(user, date_range, progress))
 
-        self._notify(progress, "Rendering HTML")
+        self._notify(progress, "Формирование HTML")
         html = self._render(reports, date_range, created_at)
-        self._notify(progress, "Saving report")
+        self._notify(progress, "Сохранение отчёта")
         self._output_dir.mkdir(parents=True, exist_ok=True)
         path = self._output_dir / f"jira_report_{created_at:%Y%m%d_%H%M%S_%f}.html"
         path.write_text(html, encoding="utf-8")
@@ -100,7 +117,8 @@ class HTMLReporter(ABCReporterClient):
             is_label_allowed=self._is_label_allowed,
             date_range=date_range,
             created_at=created_at,
-            time_metrics=TIME_METRICS,
+            metric_labels=METRIC_LABELS,
+            status_badges=STATUS_BADGES,
             format_duration=self._format_duration,
             render_jira_markup=render_jira_markup,
         )
@@ -119,9 +137,9 @@ class HTMLReporter(ABCReporterClient):
         minutes = remainder // 60
         parts = []
         if days:
-            parts.append(f"{days}d")
+            parts.append(f"{days} д")
         if hours:
-            parts.append(f"{hours}h")
+            parts.append(f"{hours} ч")
         if minutes or not parts:
-            parts.append(f"{minutes}m")
+            parts.append(f"{minutes} мин")
         return " ".join(parts)

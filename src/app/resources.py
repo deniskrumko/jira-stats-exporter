@@ -18,6 +18,7 @@ TIME_METRICS = (
 
 
 class CLICommands(StrEnum):
+    CONFIG = "config"
     ME = "me"
     ISSUE = "issue"
     CURRENT = "cur"

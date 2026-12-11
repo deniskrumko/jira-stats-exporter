@@ -7,7 +7,7 @@ from collections.abc import Callable
 from rich import print
 
 from app.app import App
-from app.config import AppConfig, CLIConfig
+from app.config import AppConfig, CLIConfig, resolve_config_path
 from app.printer import CLIPrinter
 from app.resources import IssueGroup
 from core.date_ranges import DateRange
@@ -58,8 +58,8 @@ class CLIApp:
 
     def run(self, args: argparse.Namespace) -> None:
         """Run the selected CLI command."""
-        self._init_app(args)
         handlers: dict[CLICommands, Callable[[argparse.Namespace], None]] = {
+            CLICommands.CONFIG: self._manage_config,
             CLICommands.ME: self._show_me,
             CLICommands.ISSUE: self._show_issue_command,
             CLICommands.CURRENT: self._show_current_issue_command,
@@ -70,9 +70,12 @@ class CLIApp:
             CLICommands.REPORT: self._show_report,
         }
         try:
-            handler = handlers[CLICommands(args.command)]
+            command = CLICommands(args.command)
+            handler = handlers[command]
         except (KeyError, ValueError) as error:
             raise SystemExit(f"Unknown command: {args.command}") from error
+        if command != CLICommands.CONFIG:
+            self._init_app(args)
         handler(args)
 
     def _init_app(self, args: argparse.Namespace) -> None:
@@ -93,6 +96,29 @@ class CLIApp:
             exit(1)
 
     # COMMANDS
+
+    def _manage_config(self, args: argparse.Namespace) -> None:
+        """Show the config file or open it in VS Code."""
+        try:
+            path = resolve_config_path(args.config).absolute()
+        except (OSError, RuntimeError, ValueError) as error:
+            raise SystemExit(str(error)) from error
+
+        if args.config_action == "edit":
+            try:
+                subprocess.run(["code", str(path)], check=True)
+            except FileNotFoundError as error:
+                raise SystemExit("VS Code command 'code' was not found in PATH") from error
+            except (OSError, subprocess.CalledProcessError) as error:
+                raise SystemExit(f"Unable to open config in VS Code: {error}") from error
+            return
+
+        try:
+            contents = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            raise SystemExit(f"Unable to read config file: {error}") from error
+
+        self._printer.print_config(contents, path)
 
     def _show_me(self, _: argparse.Namespace) -> None:
         """Show current Jira user data."""
@@ -208,14 +234,14 @@ class CLIApp:
         """Create and open an HTML report."""
         date_range = self._resolve_date_range(args)
         users, _ = self._get_users_and_team(args)
-        self._print_report_progress("Preparing report")
+        self._print_report_progress("Подготовка отчёта")
         report_path = self.reporter.create_report(
             users,
             date_range,
             progress=self._print_report_progress,
         ).resolve()
-        print(f"[green]Report created: {report_path}[/]")
-        self._print_report_progress("Opening report in browser")
+        print(f"[green]Отчёт создан: {report_path}[/]")
+        self._print_report_progress("Открытие отчёта в браузере")
         webbrowser.open(report_path.as_uri())
 
     @staticmethod

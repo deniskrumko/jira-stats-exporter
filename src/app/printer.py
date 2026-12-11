@@ -1,8 +1,11 @@
 import json
+from pathlib import Path
 
-from rich import print
+from rich import get_console, print
 from rich.markup import escape
 from rich.panel import Panel
+from rich.syntax import Syntax
+from rich.text import Text
 
 from app.config import CLIConfig
 from app.resources import Issue, IssueGroup
@@ -17,6 +20,18 @@ class CLIPrinter:
     def __init__(self, config: CLIConfig) -> None:
         """Initialize class instance."""
         self._config = config
+
+    @staticmethod
+    def print_config(contents: str, path: Path) -> None:
+        """Print highlighted TOML followed by its file path."""
+        console = get_console()
+        if contents:
+            syntax = Syntax(contents.removesuffix("\n"), "toml", theme="ansi_dark")
+            console.print(syntax, soft_wrap=True)
+            console.print()
+
+        footer = Text.assemble(("Config file: ", "bold"), (str(path), "cyan"))
+        console.print(footer, soft_wrap=True)
 
     def print_json(self, payload: object) -> None:
         """Print a payload as formatted JSON."""
