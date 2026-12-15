@@ -129,7 +129,7 @@ class CLIApp:
     def _show_issue_command(self, args: argparse.Namespace) -> None:
         """Show Jira issue data for parsed CLI arguments."""
         self._show_issue(
-            args.key,
+            args.key.rsplit("/browse/", 1)[-1],
             json_output=args.json,
             show_description=args.description,
         )

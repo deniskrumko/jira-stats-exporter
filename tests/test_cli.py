@@ -282,9 +282,10 @@ def test_me_command_prints_current_user(capsys) -> None:
     assert '"name": "krumko"' in capsys.readouterr().out
 
 
-def test_issue_command_prints_pretty_output_by_default(capsys) -> None:
+@pytest.mark.parametrize("issue_arg", ["ML-1234", "https://jira.kolesa-team.org/browse/ML-1234"])
+def test_issue_command_prints_pretty_output_by_default(capsys, issue_arg: str) -> None:
     """Print formatted Jira issue details by default."""
-    args = build_parser().parse_args(["issue", "ML-1234"])
+    args = build_parser().parse_args(["issue", issue_arg])
 
     CLIApp(FakeApp()).run(args)
 

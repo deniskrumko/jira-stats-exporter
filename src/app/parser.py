@@ -168,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_config_argument(issue_parser, argparse.SUPPRESS)
     issue_parser.add_argument(
         "key",
-        help="Jira issue key, for example ML-1234",
+        help="Ключ задачи Jira (например, ML-1234) или полная ссылка на неё",
     )
     add_issue_output_arguments(issue_parser)
 
