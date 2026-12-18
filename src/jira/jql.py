@@ -15,6 +15,7 @@ DONE_STATUSES = (
 IN_PROGRESS_STATUSES = (
     "In progress",
     "Research",
+    "Sign with private ECP",
 )
 KPI_TTM_MINUTES = 20 * 60
 KPI_TTM_MAX_MINUTES = 120 * 60
